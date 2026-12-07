@@ -340,3 +340,120 @@ main {
         font-size: 1.25rem;
     }
 }
+
+/* Keep the canvas and controls in separate layout cells. */
+body {
+    overflow: auto;
+    color-scheme: dark;
+}
+
+#ui-container {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 260px;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+}
+
+header {
+    grid-column: 1 / -1;
+}
+
+main {
+    display: grid;
+    grid-template-rows: minmax(280px, 1fr) auto;
+    min-width: 0;
+}
+
+#universe-canvas {
+    height: 100%;
+    min-height: 0;
+    touch-action: none;
+}
+
+#body-list {
+    position: static;
+    width: auto;
+    max-height: none;
+    min-width: 0;
+}
+
+#body-items li {
+    display: block;
+    padding: 0;
+}
+
+#body-items button {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    width: 100%;
+    margin: 0;
+    padding: 8px;
+    background: transparent;
+    text-align: left;
+}
+
+#body-items .body-name {
+    overflow-wrap: anywhere;
+}
+
+#body-items .body-mass {
+    flex-shrink: 0;
+}
+
+#body-items .active .body-mass {
+    color: var(--bg-primary);
+}
+
+.body-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+#body-list button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+#body-list #btn-track[aria-pressed="true"] {
+    background: var(--success);
+    color: var(--bg-primary);
+}
+
+#add-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+#add-body input {
+    min-width: 0;
+}
+
+#new-body-name {
+    grid-column: 1 / -1;
+}
+
+.modal-content {
+    width: min(400px, calc(100% - 24px));
+    min-width: 0;
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+}
+
+@media (max-width: 768px) {
+    #ui-container {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto auto;
+    }
+
+    header {
+        padding-inline: 12px;
+    }
+
+    main {
+        grid-template-rows: clamp(240px, 50dvh, 480px) auto;
+    }
+}

@@ -81,3 +81,18 @@ A merger removes kinetic energy. That loss appears as energy drift. Overlapping 
 ## What the tests check
 
 `test_physics.js` checks force symmetry, momentum, bounded circular motion, energy drift, collision mass and momentum, input rejection, finite preset values, the shared softening used by `energy` and `step`, and the binary and Earth-Moon speed formulas. A passing run supports this model. It does not certify the picture against an astronomical almanac.
+
+
+## Browser time and diagnostics
+
+The interface requests up to 60 nominal steps per active playback second at 1×.
+A step is limited to 1,000 simulated seconds for Solar System and Binary Star,
+or 120 seconds for Earth-Moon. The controller clamps the physics frame interval
+to 0.1 seconds and allows at most 20 substeps per frame. The simulated-time
+display sums the steps actually committed, so the effective rate can fall at
+higher settings or lower frame rates. Active playback time uses elapsed frame
+time in seconds and stops on pause. Hidden-tab gaps are excluded.
+
+Energy uses the same softening as the integrator. Drift is measured relative to
+the latest preset, import, or body edit. An inelastic collision can change
+mechanical energy. JSON export stores body state; importing starts fresh clocks.

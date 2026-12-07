@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.0
+
+- Added distinct active playback and simulated-time readouts. Simulated time advances only after a successful batch of physics steps.
+- Preserved bounded stepping and enabled independent orbital trails, readable body markers, body tracking and editing, and touch panning.
+- Preserved cursor-centered zoom, validated JSON import, and transactional edits.
+- Added six UI regression tests alongside the existing 31 physics checks.
+- Added the MIT License.
+
 ## v1.0.0
 
 First published laboratory release.

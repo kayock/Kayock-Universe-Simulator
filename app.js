@@ -1,13 +1,8 @@
-/* Kayock Universe Simulator v1.0.0 - UI Controller */
+/* Kayock Universe Simulator v1.1.0 - UI Controller */
 
 (function() {
     'use strict';
 
-    // Constants
-    const AU = 1.496e11; // meters in 1 AU
-    const EM = 3.844e8;  // meters in 1 Earth-Moon distance
-    const G = UniversePhysics.G;
-    
     // UI Elements
     const canvas = document.getElementById('universe-canvas');
     const ctx = canvas.getContext('2d');
@@ -41,80 +36,105 @@
     const btnSaveEdit = document.getElementById('btn-save-edit');
     const btnCancelEdit = document.getElementById('btn-cancel-edit');
 
-    // State
+    const btnTrack = document.getElementById('btn-track');
+    const btnEditBody = document.getElementById('btn-edit-body');
+    const btnRemoveBody = document.getElementById('btn-remove-body');
+    const trailsToggle = document.getElementById('trails-toggle');
+    const SOFTENING = 1e6;
+    const MAX_SUBSTEPS = 20;
+    const MAX_TRAIL_LENGTH = 100;
+    const MIN_ZOOM = 1e-18;
+    const MAX_ZOOM = 1e3;
     let bodies = [];
-    let originalBodies = [];
     let isPlaying = false;
     let currentTime = 0;
     let elapsedTime = 0;
-    let lastFrameTime = 0;
+    let lastFrameTime = null;
+    let lastDisplayTime = 0;
+    let frameRequest = null;
     let zoom = 1;
-    let panX = 0, panY = 0;
-    let isPanning = false;
-    let panStartX = 0, panStartY = 0;
+    let panX = 0;
+    let panY = 0;
+    let pointer = null;
     let selectedBody = null;
-    let trails = [];
-    let maxTrailLength = 100;
-    let initialFitDone = false;
+    let tracking = false;
+    const trails = new Map();
     let editBodyId = null;
-    let simulationStartBodies = [];
-
-    // Timestep config
-    const BASE_DT = 1000; // 1 second base timestep
-    const MAX_SUBSTEPS = 20;
-    let currentPreset = 'solar';
-    let presetTimestep = BASE_DT;
-
-    // DOM-safe text
-    function safeText(text) {
-        const div = document.createElement('div');
-        div.textContent = text;
-        return div;
-    }
+    let initialEnergy = 0;
+    let errorTimer;
 
     function showError(msg) {
+        clearTimeout(errorTimer);
         errorDisplay.classList.remove('hidden');
         errorDisplay.textContent = msg;
-        setTimeout(() => errorDisplay.classList.add('hidden'), 5000);
+        errorTimer = setTimeout(() => errorDisplay.classList.add('hidden'), 5000);
     }
 
-    // Canvas sizing
     function resizeCanvas() {
-        const container = canvas.parentElement;
-        canvas.width = container.clientWidth;
-        canvas.height = container.clientHeight;
+        const width = canvas.clientWidth;
+        const height = canvas.clientHeight;
+        if (!width || !height || (width === canvas.width && height === canvas.height)) return;
+        const ratio = Math.min(width / canvas.width, height / canvas.height);
+        canvas.width = width;
+        canvas.height = height;
+        zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * ratio));
+        panX *= ratio;
+        panY *= ratio;
+        draw();
     }
 
-    window.addEventListener('resize', resizeCanvas);
-    resizeCanvas();
-
-    // Body management
     function updateBodyList() {
-        bodyItems.innerHTML = '';
-        bodies.forEach(body => {
+        bodyItems.replaceChildren();
+        for (const body of bodies) {
             const li = document.createElement('li');
-            li.dataset.id = body.id;
-            li.className = body.id === selectedBody ? 'active' : '';
-            li.innerHTML = `<span class="body-name">${safeText(body.name).textContent}</span>
-                           <span class="body-mass">${body.mass.toExponential(2)} kg</span>`;
-            li.addEventListener('click', () => selectBody(body.id));
+            li.classList.toggle('active', body.id === selectedBody);
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.setAttribute('aria-pressed', String(body.id === selectedBody));
+            const name = document.createElement('span');
+            name.className = 'body-name';
+            name.textContent = body.name;
+            const mass = document.createElement('span');
+            mass.className = 'body-mass';
+            mass.textContent = body.mass.toExponential(2) + ' kg';
+            button.append(name, mass);
+            button.addEventListener('click', () => selectBody(body.id));
+            button.addEventListener('dblclick', () => openEditModal(body.id));
+            li.appendChild(button);
             bodyItems.appendChild(li);
-        });
+        }
+        updateSelection();
+    }
+
+    function updateSelection() {
+        btnTrack.disabled = btnEditBody.disabled = !selectedBody;
+        btnRemoveBody.disabled = !selectedBody || bodies.length <= 1;
+        btnTrack.setAttribute('aria-pressed', String(tracking));
     }
 
     function selectBody(id) {
         selectedBody = id;
-        updateBodyList();
-        const body = bodies.find(b => b.id === id);
-        if (body) {
-            followBody(body);
-        }
+        const rows = Array.from(bodyItems.children);
+        bodies.forEach((body, index) => {
+            const active = body.id === id;
+            rows[index].classList.toggle('active', active);
+            rows[index].firstElementChild.setAttribute('aria-pressed', String(active));
+        });
+        updateSelection();
+        draw();
     }
 
-    function followBody(body) {
-        if (!body) return;
-        panX = -body.x * zoom;
-        panY = -body.y * zoom;
+    function stopTracking() {
+        tracking = false;
+        updateSelection();
+    }
+
+    function commitBodies(nextBodies) {
+        bodies = UniversePhysics.validateBodies(nextBodies);
+        initialEnergy = UniversePhysics.energy(bodies, SOFTENING).total;
+        trails.clear();
+        updateBodyList();
+        updateDisplay();
         draw();
     }
 
@@ -124,14 +144,12 @@
         
         let minX = Infinity, maxX = -Infinity;
         let minY = Infinity, maxY = -Infinity;
-        let maxRadius = 0;
         
         bodies.forEach(b => {
             minX = Math.min(minX, b.x - b.radius);
             maxX = Math.max(maxX, b.x + b.radius);
             minY = Math.min(minY, b.y - b.radius);
             maxY = Math.max(maxY, b.y + b.radius);
-            maxRadius = Math.max(maxRadius, b.radius * 1e-3); // visible radius factor
         });
         
         const width = maxX - minX;
@@ -140,12 +158,12 @@
         
         const scaleX = (canvas.width * (1 - margin)) / width;
         const scaleY = (canvas.height * (1 - margin)) / height;
-        zoom = Math.min(scaleX, scaleY) * 0.95;
+        zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, scaleX * 0.95, scaleY * 0.95));
         
         panX = -((minX + maxX) / 2) * zoom;
         panY = -((minY + maxY) / 2) * zoom;
         
-        initialFitDone = true;
+        stopTracking();
         draw();
     }
 
@@ -156,31 +174,40 @@
     }
 
     function drawTrails() {
-        if (trails.length < 2) return;
-        
-        ctx.strokeStyle = 'rgba(100, 150, 255, 0.3)';
+        if (!trailsToggle.checked) return;
+        ctx.strokeStyle = 'rgba(100, 150, 255, 0.55)';
         ctx.lineWidth = 1;
-        ctx.beginPath();
-        
-        for (let i = 0; i < trails.length - 1; i++) {
-            const x1 = trails[i].x * zoom + panX + canvas.width / 2;
-            const y1 = trails[i].y * zoom + panY + canvas.height / 2;
-            const x2 = trails[i + 1].x * zoom + panX + canvas.width / 2;
-            const y2 = trails[i + 1].y * zoom + panY + canvas.height / 2;
-            ctx.moveTo(x1, y2);
-            ctx.lineTo(x2, y2);
+        for (const points of trails.values()) {
+            if (points.length < 2) continue;
+            ctx.beginPath();
+            points.forEach(({ x, y }, index) => {
+                const screenX = x * zoom + panX + canvas.width / 2;
+                const screenY = y * zoom + panY + canvas.height / 2;
+                if (index === 0) ctx.moveTo(screenX, screenY);
+                else ctx.lineTo(screenX, screenY);
+            });
+            ctx.stroke();
         }
-        ctx.stroke();
+    }
+
+    function visibleRadius(body) {
+        return Math.max(5, Math.min(24, body.radius * zoom));
+    }
+
+    function bodyPosition(body) {
+        return {
+            x: body.x * zoom + panX + canvas.width / 2,
+            y: body.y * zoom + panY + canvas.height / 2
+        };
     }
 
     function drawBodies() {
         bodies.forEach(body => {
-            const x = body.x * zoom + panX + canvas.width / 2;
-            const y = body.y * zoom + panY + canvas.height / 2;
-            const radius = Math.max(2, Math.min(20, body.radius * zoom * 1e-6));
+            const { x, y } = bodyPosition(body);
+            const radius = visibleRadius(body);
             
             // Body
-            ctx.fillStyle = body.color || '#4d9de0';
+            ctx.fillStyle = CSS.supports('color', body.color) ? body.color : '#4d9de0';
             ctx.beginPath();
             ctx.arc(x, y, radius, 0, Math.PI * 2);
             ctx.fill();
@@ -203,117 +230,144 @@
     }
 
     function draw() {
+        if (tracking) {
+            const body = bodies.find(item => item.id === selectedBody);
+            if (body) {
+                panX = -body.x * zoom;
+                panY = -body.y * zoom;
+            }
+        }
         clear();
         drawTrails();
         drawBodies();
     }
 
-    // Simulation
-    function getTimestep() {
-        // Earth-Moon needs smaller timestep
-        if (currentPreset === 'earthMoon') {
-            return BASE_DT / 100;
+    function stepSimulation(frameSeconds) {
+        const scale = Number.isFinite(timeScaleInput.valueAsNumber)
+            ? Math.max(0.01, Math.min(100, timeScaleInput.valueAsNumber)) : 1;
+        const maxDt = presetSelect.value === 'earthMoon' ? 120 : 1000;
+        const rate = maxDt * 60;
+        const dt = Math.min(rate * scale * frameSeconds, maxDt * MAX_SUBSTEPS);
+        if (dt <= 0) return;
+        const substeps = Math.ceil(dt / maxDt);
+        const options = { softening: SOFTENING, collisions: collisionsToggle.checked };
+        let nextBodies = bodies;
+        let advancedTime = 0;
+        for (let i = 0; i < substeps; i++) {
+            nextBodies = UniversePhysics.step(nextBodies, dt / substeps, options);
+            advancedTime += dt / substeps;
         }
-        return BASE_DT;
-    }
-
-    function stepSimulation() {
-        const dt = getTimestep() * timeScaleInput.valueAsNumber;
-        const subSteps = Math.min(MAX_SUBSTEPS, Math.max(1, Math.floor(16 / Math.max(1, dt / 1000))));
-        const actualDt = dt / subSteps;
-        
-        for (let i = 0; i < subSteps; i++) {
-            try {
-                const opts = {
-                    softening: 1e6,
-                    collisions: collisionsToggle.checked
-                };
-                bodies = UniversePhysics.step(bodies, actualDt, opts);
-            } catch (e) {
-                showError('Simulation error: ' + e.message);
-                return false;
+        if (nextBodies.some(({ x, y, vx, vy }) => ![x, y, vx, vy].every(Number.isFinite))) {
+            throw new Error('Model exceeded its numeric range');
+        }
+        const merged = nextBodies.length !== bodies.length;
+        bodies = nextBodies;
+        currentTime += advancedTime;
+        if (merged) {
+            const ids = new Set(bodies.map(body => body.id));
+            for (const id of trails.keys()) {
+                if (!ids.has(id)) trails.delete(id);
+            }
+            if (!ids.has(selectedBody)) {
+                selectedBody = null;
+                tracking = false;
+            }
+            updateBodyList();
+        }
+        if (trailsToggle.checked) {
+            for (const { id, x, y } of bodies) {
+                if (!trails.has(id)) trails.set(id, []);
+                const points = trails.get(id);
+                points.push({ x, y });
+                if (points.length > MAX_TRAIL_LENGTH) points.shift();
             }
         }
-        
-        currentTime += dt;
-        return true;
     }
 
     function updateDisplay() {
-        timeDisplay.textContent = `Time: ${currentTime.toExponential(3)} s | Elapsed: ${elapsedTime.toFixed(2)} s`;
-        
-        try {
-            const energy = UniversePhysics.energy(bodies);
-            const momentum = UniversePhysics.momentum(bodies);
-            const initialEnergy = UniversePhysics.energy(simulationStartBodies).total;
-            const drift = initialEnergy !== 0 ? Math.abs((energy.total - initialEnergy) / initialEnergy) * 100 : 0;
-            energyDisplay.textContent = `Energy: ${energy.total.toExponential(3)} | Drift: ${drift.toFixed(4)}% | Momentum: (${momentum.x.toExponential(2)}, ${momentum.y.toExponential(2)})`;
-        } catch (e) {
-            energyDisplay.textContent = 'Energy: -- | Drift: -- | Momentum: --';
-        }
+        timeDisplay.textContent = `Simulated: ${currentTime.toExponential(3)} s | Active wall time: ${elapsedTime.toFixed(2)} s`;
+        const energy = UniversePhysics.energy(bodies, SOFTENING).total;
+        const momentum = UniversePhysics.momentum(bodies);
+        const drift = initialEnergy ? Math.abs((energy - initialEnergy) / initialEnergy) * 100 : 0;
+        energyDisplay.textContent = `Energy: ${energy.toExponential(3)} | Drift: ${drift.toFixed(4)}% | Momentum: (${momentum.x.toExponential(2)}, ${momentum.y.toExponential(2)})`;
     }
 
     function loop(timestamp) {
-        if (!lastFrameTime) lastFrameTime = timestamp;
-        const frameTime = timestamp - lastFrameTime;
+        frameRequest = null;
+        if (!isPlaying) return;
+        const frameSeconds = lastFrameTime === null ? 0 : (timestamp - lastFrameTime) / 1000;
         lastFrameTime = timestamp;
-        elapsedTime += frameTime;
-        
-        if (isPlaying) {
-            if (!stepSimulation()) {
-                isPlaying = false;
-                btnPlay.textContent = '▶';
-            }
-        }
-        
-        // Update trails
-        trails.push({x: bodies[0]?.x || 0, y: bodies[0]?.y || 0});
-        if (trails.length > maxTrailLength) trails.shift();
-        
-        draw();
-        updateDisplay();
-        
-        requestAnimationFrame(loop);
-    }
-
-    // Preset handling
-    function loadPreset(name) {
         try {
-            bodies = UniversePhysics.preset(name);
-            simulationStartBodies = JSON.parse(JSON.stringify(bodies));
-            currentTime = 0;
-            elapsedTime = 0;
-            lastFrameTime = 0;
-            trails = [];
-            selectedBody = null;
-            initialFitDone = false;
-            updateBodyList();
-            fitToView();
-        } catch (e) {
-            showError('Failed to load preset: ' + e.message);
+            stepSimulation(Math.min(frameSeconds, 0.1));
+            elapsedTime += frameSeconds;
+            draw();
+            if (timestamp - lastDisplayTime >= 150) {
+                updateDisplay();
+                lastDisplayTime = timestamp;
+            }
+            frameRequest = requestAnimationFrame(loop);
+        } catch (error) {
+            setPlaying(false);
+            showError('Simulation error: ' + error.message);
         }
     }
 
-    // Event handlers
+    function setPlaying(playing) {
+        isPlaying = playing;
+        btnPlay.textContent = playing ? '⏸' : '▶';
+        btnPlay.title = playing ? 'Pause' : 'Play';
+        btnPlay.setAttribute('aria-label', btnPlay.title);
+        lastFrameTime = null;
+        if (frameRequest !== null) cancelAnimationFrame(frameRequest);
+        frameRequest = playing ? requestAnimationFrame(loop) : null;
+        if (!playing && bodies.length) updateDisplay();
+    }
+
+    function resetScene(nextBodies) {
+        const validBodies = UniversePhysics.validateBodies(nextBodies);
+        setPlaying(false);
+        selectedBody = null;
+        tracking = false;
+        currentTime = elapsedTime = 0;
+        commitBodies(validBodies);
+        fitToView();
+    }
+
+    function loadPreset() {
+        resetScene(UniversePhysics.preset(presetSelect.value));
+    }
+
     btnPlay.addEventListener('click', () => {
-        isPlaying = !isPlaying;
-        btnPlay.textContent = isPlaying ? '⏸' : '▶';
+        const scale = timeScaleInput.valueAsNumber;
+        if (!isPlaying && (!Number.isFinite(scale) || scale < 0.01 || scale > 100)) {
+            showError('Enter a time scale from 0.01 to 100.');
+            return;
+        }
+        setPlaying(!isPlaying);
     });
-
-    btnReset.addEventListener('click', () => {
-        loadPreset(currentPreset);
-    });
-
+    btnReset.addEventListener('click', loadPreset);
     btnFit.addEventListener('click', fitToView);
-
-    presetSelect.addEventListener('change', () => {
-        currentPreset = presetSelect.value;
-        loadPreset(currentPreset);
+    presetSelect.addEventListener('change', loadPreset);
+    timeScaleInput.addEventListener('change', () => {
+        const value = timeScaleInput.valueAsNumber;
+        timeScaleInput.value = Number.isFinite(value) ? Math.max(0.01, Math.min(100, value)) : 1;
     });
-
-    timeScaleInput.addEventListener('input', () => {
-        if (timeScaleInput.valueAsNumber < 0.01) timeScaleInput.valueAsNumber = 0.01;
-        if (timeScaleInput.valueAsNumber > 100) timeScaleInput.valueAsNumber = 100;
+    trailsToggle.addEventListener('change', () => {
+        if (!trailsToggle.checked) trails.clear();
+        draw();
+    });
+    btnTrack.addEventListener('click', () => {
+        tracking = !tracking;
+        updateSelection();
+        draw();
+    });
+    btnEditBody.addEventListener('click', () => openEditModal(selectedBody));
+    btnRemoveBody.addEventListener('click', () => {
+        if (bodies.length <= 1) return;
+        const remaining = bodies.filter(body => body.id !== selectedBody);
+        selectedBody = null;
+        tracking = false;
+        commitBodies(remaining);
     });
 
     btnAddBody.addEventListener('click', () => {
@@ -323,10 +377,10 @@
         }
         
         const newBody = {
-            id: 'body_' + Date.now(),
+            id: 'body_' + Date.now() + '_' + Math.random().toString(36).slice(2),
             name: newBodyName.value.trim(),
-            mass: newBodyMass.valueAsNumber || 1e24,
-            radius: newBodyRadius.valueAsNumber || 1e6,
+            mass: newBodyMass.value === '' && !newBodyMass.validity.badInput ? 1e24 : newBodyMass.valueAsNumber,
+            radius: newBodyRadius.value === '' && !newBodyRadius.validity.badInput ? 1e6 : newBodyRadius.valueAsNumber,
             x: 0,
             y: 0,
             vx: 0,
@@ -335,9 +389,7 @@
         };
         
         try {
-            bodies = UniversePhysics.validateBodies([...bodies, newBody]);
-            simulationStartBodies = JSON.parse(JSON.stringify(bodies));
-            updateBodyList();
+            commitBodies([...bodies, newBody]);
             newBodyName.value = '';
             newBodyMass.value = '';
             newBodyRadius.value = '';
@@ -369,18 +421,12 @@
         reader.onload = (evt) => {
             try {
                 const data = JSON.parse(evt.target.result);
-                bodies = UniversePhysics.validateBodies(data);
-                simulationStartBodies = JSON.parse(JSON.stringify(bodies));
-                currentTime = 0;
-                elapsedTime = 0;
-                trails = [];
-                selectedBody = null;
-                updateBodyList();
-                fitToView();
+                resetScene(data);
             } catch (e) {
                 showError('Invalid JSON: ' + e.message);
             }
         };
+        reader.onerror = () => showError('Unable to read the JSON file.');
         reader.readAsText(file);
         jsonLoader.value = '';
     });
@@ -390,6 +436,7 @@
         const body = bodies.find(b => b.id === id);
         if (!body) return;
         
+        setPlaying(false);
         editBodyId = id;
         editTitle.textContent = `Edit ${body.name}`;
         editName.value = body.name;
@@ -399,7 +446,7 @@
         editY.value = body.y;
         editVx.value = body.vx;
         editVy.value = body.vy;
-        editColor.value = body.color || '#4d9de0';
+        editColor.value = /^#[0-9a-f]{6}$/i.test(body.color) ? body.color : '#4d9de0';
         
         editModal.classList.remove('hidden');
     }
@@ -408,13 +455,6 @@
         editModal.classList.add('hidden');
         editBodyId = null;
     }
-
-    bodyItems.addEventListener('dblclick', (e) => {
-        const li = e.target.closest('li');
-        if (li) {
-            openEditModal(li.dataset.id);
-        }
-    });
 
     btnSaveEdit.addEventListener('click', () => {
         if (!editBodyId) return;
@@ -432,10 +472,7 @@
         };
         
         try {
-            const index = bodies.findIndex(b => b.id === editBodyId);
-            bodies[index] = updated;
-            bodies = UniversePhysics.validateBodies(bodies);
-            updateBodyList();
+            commitBodies(bodies.map(body => body.id === editBodyId ? updated : body));
             closeEditModal();
         } catch (e) {
             showError(e.message);
@@ -444,48 +481,59 @@
 
     btnCancelEdit.addEventListener('click', closeEditModal);
 
-    // Mouse events for pan
-    canvas.addEventListener('mousedown', (e) => {
-        if (e.button !== 0) return;
-        isPanning = true;
-        panStartX = e.offsetX;
-        panStartY = e.offsetY;
+    canvas.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || pointer) return;
+        pointer = { id: event.pointerId, x: event.offsetX, y: event.offsetY, moved: false };
+        canvas.setPointerCapture(event.pointerId);
     });
 
-    canvas.addEventListener('mousemove', (e) => {
-        if (!isPanning) return;
-        const dx = (e.offsetX - panStartX) / zoom;
-        const dy = (e.offsetY - panStartY) / zoom;
-        panX -= dx * zoom;
-        panY -= dy * zoom;
-        panStartX = e.offsetX;
-        panStartY = e.offsetY;
+    canvas.addEventListener('pointermove', event => {
+        if (pointer?.id !== event.pointerId) return;
+        const dx = event.offsetX - pointer.x;
+        const dy = event.offsetY - pointer.y;
+        if (!pointer.moved && Math.hypot(dx, dy) < 4) return;
+        if (tracking) stopTracking();
+        panX += dx;
+        panY += dy;
+        pointer.x = event.offsetX;
+        pointer.y = event.offsetY;
+        pointer.moved = true;
         draw();
     });
 
-    canvas.addEventListener('mouseup', () => { isPanning = false; });
-    canvas.addEventListener('mouseleave', () => { isPanning = false; });
-
-    // Mouse wheel for zoom
-    canvas.addEventListener('wheel', (e) => {
-        e.preventDefault();
-        const delta = 1.1;
-        const zoomFactor = e.deltaY < 0 ? delta : 1 / delta;
-        
-        const mouseX = (e.offsetX - canvas.width / 2 - panX) / zoom;
-        const mouseY = (e.offsetY - canvas.height / 2 - panY) / zoom;
-        
-        zoom *= zoomFactor;
-        zoom = Math.max(0.001, Math.min(1000, zoom));
-        
-        panX = -mouseX * zoom;
-        panY = -mouseY * zoom;
-        
-        draw();
+    canvas.addEventListener('pointerup', event => {
+        if (pointer?.id !== event.pointerId) return;
+        if (!pointer.moved) {
+            const body = bodies.slice().reverse().find(item => {
+                const { x, y } = bodyPosition(item);
+                return Math.hypot(event.offsetX - x, event.offsetY - y) <= Math.max(10, visibleRadius(item));
+            });
+            if (body) selectBody(body.id);
+        }
+        pointer = null;
     });
+    canvas.addEventListener('lostpointercapture', () => { pointer = null; });
 
-    // Initialize
-    loadPreset('solar');
-    requestAnimationFrame(loop);
+    function zoomAt(factor, x = canvas.width / 2, y = canvas.height / 2) {
+        const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * factor));
+        const ratio = next / zoom;
+        const dx = x - canvas.width / 2;
+        const dy = y - canvas.height / 2;
+        panX = dx - (dx - panX) * ratio;
+        panY = dy - (dy - panY) * ratio;
+        zoom = next;
+        draw();
+    }
 
+    canvas.addEventListener('wheel', event => {
+        event.preventDefault();
+        zoomAt(event.deltaY < 0 ? 1.1 : 1 / 1.1, event.offsetX, event.offsetY);
+    }, { passive: false });
+    document.getElementById('zoom-in').addEventListener('click', () => zoomAt(1.25));
+    document.getElementById('zoom-out').addEventListener('click', () => zoomAt(1 / 1.25));
+
+    document.addEventListener('visibilitychange', () => { lastFrameTime = null; });
+    resizeCanvas();
+    loadPreset();
+    new ResizeObserver(resizeCanvas).observe(canvas);
 })();

@@ -2,7 +2,7 @@
 
 Interactive browser-based Newtonian gravity and N-body simulation laboratory.
 
-**Current release: v1.0.0**
+**Current release: v1.1.0**
 
 Project owner: Eric Z Fox (Kayock).
 
@@ -22,7 +22,7 @@ These files stay in the same folder:
 - `styles.css` — layout
 - `app.js` — view, controls, and animation loop
 - `physics.js` — gravity, energy, momentum, collisions, and presets
-- `test_physics.js` — regression tests
+- `test_physics.js` and `test-fixes.js` — physics and interface regression tests
 
 ## Usage
 
@@ -31,20 +31,20 @@ These files stay in the same folder:
 3. Change **Time** to scale the timestep. The allowed range is 0.01 to 100.
 4. Turn **Collisions** on to merge bodies whose surfaces overlap. It starts off.
 5. Choose **Solar System**, **Binary Star**, or **Earth-Moon**.
-6. Drag to pan and scroll to zoom. Double-click a body to edit its name, mass, radius, position, velocity, and color.
+6. Drag to pan, scroll to zoom around the cursor, or use the zoom buttons on a touch screen. Select a body to track, edit, or remove it. Use **Trails** to toggle orbit paths.
 7. **Add** creates a body at the origin with zero velocity. **Save JSON** downloads the current bodies. **Load JSON** reads a file of the same shape.
 
-The status line shows simulated time, an elapsed counter, total mechanical energy, the drift of that energy from the start of the run, and total momentum. The elapsed counter adds animation-frame intervals and labels the sum as seconds.
+The status line shows committed simulation seconds, active playback seconds, energy, energy drift, and momentum. A frame budget can reduce effective acceleration at high settings.
 
 ## Testing
 
 ```bash
-node --test test_physics.js
+node --test test_physics.js test-fixes.js
 ```
 
 Node.js is enough. No packages are installed.
 
-The published `test_physics.js` was re-run locally: 31 checks passed and 0 failed. The qualification record stored with the Station snapshot, taken at 2026-12-06T19:37:22Z, reported the same result: exit code 0, 31 passed, 0 failed.
+The suites cover 31 physics checks and six interface behaviors. See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ## Credits
 
@@ -54,7 +54,7 @@ Development was collaborative. Contributions came from Samwise, Autonomous Loop 
 
 ## License
 
-The qualified snapshot does not include a license. No license is added here; that decision is left to the project owner.
+Distributed under the [MIT License](LICENSE).
 
 ## Screenshots
 
