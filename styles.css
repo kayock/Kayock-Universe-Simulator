@@ -1,0 +1,342 @@
+/* Kayock Universe Simulator - Dark Space Theme */
+
+:root {
+    --bg-primary: #0b0d17;
+    --bg-secondary: #121520;
+    --bg-tertiary: #1a1e30;
+    --text-primary: #e8eaf3;
+    --text-secondary: #a0a8c2;
+    --accent: #4d9de0;
+    --accent-hover: #6bb3ff;
+    --success: #4caf50;
+    --danger: #f44336;
+    --warning: #ff9800;
+    --body-min-radius: 6px;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+    background: linear-gradient(135deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow: hidden;
+}
+
+#ui-container {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 24px;
+    background: rgba(11, 13, 23, 0.95);
+    border-bottom: 1px solid var(--bg-tertiary);
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+header h1 {
+    font-size: 1.5rem;
+    font-weight: 500;
+}
+
+.header-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.header-controls button,
+.header-controls select,
+.header-controls input[type="number"],
+.header-controls input[type="checkbox"] {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--bg-primary);
+    border-radius: 6px;
+    padding: 8px 12px;
+    cursor: pointer;
+    font-size: 0.9rem;
+}
+
+.header-controls button {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+
+.header-controls button:hover {
+    background: var(--accent);
+    border-color: var(--accent-hover);
+}
+
+.header-controls select {
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+}
+
+.header-controls input[type="number"] {
+    width: 80px;
+    padding: 6px 8px;
+}
+
+.header-controls input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+}
+
+main {
+    flex: 1;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+}
+
+#universe-canvas {
+    flex: 1;
+    width: 100%;
+    display: block;
+    background: #000;
+}
+
+#info-panel {
+    padding: 8px 16px;
+    background: rgba(11, 13, 23, 0.95);
+    border-top: 1px solid var(--bg-tertiary);
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+#info-panel div {
+    margin-bottom: 4px;
+}
+
+#body-list {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 260px;
+    background: rgba(18, 21, 32, 0.95);
+    border: 1px solid var(--bg-tertiary);
+    border-radius: 8px;
+    padding: 12px;
+    max-height: calc(100vh - 24px);
+    overflow-y: auto;
+}
+
+#body-list h2 {
+    font-size: 1rem;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--bg-tertiary);
+    padding-bottom: 8px;
+}
+
+#body-items {
+    list-style: none;
+    max-height: 300px;
+    overflow-y: auto;
+    margin-bottom: 12px;
+}
+
+#body-items li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px;
+    background: var(--bg-primary);
+    border-radius: 4px;
+    margin-bottom: 4px;
+    cursor: pointer;
+}
+
+#body-items li:hover {
+    background: var(--bg-tertiary);
+}
+
+#body-items li.active {
+    background: var(--accent);
+    border: 1px solid var(--accent-hover);
+}
+
+#body-items li .body-name {
+    font-weight: 500;
+}
+
+#body-items li .body-mass {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+}
+
+#add-body,
+#body-list button {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+#add-body input {
+    flex: 1;
+    padding: 6px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--bg-primary);
+    border-radius: 4px;
+    color: var(--text-primary);
+}
+
+#add-body input::placeholder {
+    color: var(--text-secondary);
+}
+
+#add-body button,
+#body-list button {
+    background: var(--accent);
+    border: none;
+    color: var(--text-primary);
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+#add-body button:hover,
+#body-list button:hover {
+    background: var(--accent-hover);
+}
+
+.modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.modal.hidden {
+    display: none;
+}
+
+.modal-content {
+    background: var(--bg-secondary);
+    padding: 24px;
+    border-radius: 8px;
+    min-width: 300px;
+    max-width: 400px;
+    border: 1px solid var(--bg-tertiary);
+}
+
+.modal-content h3 {
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--bg-tertiary);
+    padding-bottom: 8px;
+}
+
+.modal-content label {
+    display: block;
+    margin-bottom: 12px;
+    font-size: 0.9rem;
+}
+
+.modal-content input {
+    width: 100%;
+    padding: 8px;
+    margin-top: 4px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--bg-primary);
+    border-radius: 4px;
+    color: var(--text-primary);
+}
+
+.modal-content input[type="color"] {
+    width: 40px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--bg-primary);
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.modal-content button {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 16px;
+}
+
+.modal-content button + button {
+    background: var(--danger);
+}
+
+.modal-content button:hover {
+    opacity: 0.9;
+}
+
+.error {
+    position: fixed;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(244, 67, 54, 0.9);
+    color: white;
+    padding: 12px 24px;
+    border-radius: 6px;
+    z-index: 1001;
+    font-size: 0.9rem;
+    max-width: 90%;
+}
+
+.hidden {
+    display: none;
+}
+
+/* Scrollbar styling */
+#body-list::-webkit-scrollbar,
+#body-items::-webkit-scrollbar {
+    width: 8px;
+}
+
+#body-list::-webkit-scrollbar-track,
+#body-items::-webkit-scrollbar-track {
+    background: var(--bg-primary);
+}
+
+#body-list::-webkit-scrollbar-thumb,
+#body-items::-webkit-scrollbar-thumb {
+    background: var(--accent);
+    border-radius: 4px;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    #body-list {
+        position: static;
+        width: 100%;
+        max-height: 200px;
+        border-top: 1px solid var(--bg-tertiary);
+        background: rgba(18, 21, 32, 0.95);
+    }
+    
+    .header-controls {
+        flex-wrap: wrap;
+    }
+    
+    header h1 {
+        font-size: 1.25rem;
+    }
+}
