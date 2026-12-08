@@ -1,0 +1,120 @@
+diff --git a/index.html b/index.html
+index b894454..8da7540 100644
+--- a/index.html
++++ b/index.html
+@@ -6,7 +6,7 @@
+          is kept clear of it with env(safe-area-inset-*) below. -->
+     <meta
+       name="viewport"
+-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
++      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+     />
+     <meta name="color-scheme" content="dark" />
+     <meta name="theme-color" content="#000000" />
+@@ -14,7 +14,7 @@
+       name="description"
+       content="An interactive black hole visualizer: real Schwarzschild photon geodesics ray-traced per pixel on the GPU, in your browser."
+     />
+-    <title>Black Hole Visualizer</title>
++    <title>Cinematic View · Kayock Stellar Lab</title>
+     <style>
+       html,
+       body {
+@@ -214,10 +214,34 @@
+         width: min(56vw, 260px);
+         height: 150px;
+       }
++      #kayock-cinema {position:fixed;z-index:20;top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px;max-width:calc(100vw - 32px);color:#e9f3ff;background:#101827e8;border:1px solid #445c7e;border-radius:10px;font:13px/1.35 system-ui,sans-serif;}
++      #kayock-cinema a {color:#a9dbff;padding:4px;}
++      #kayock-cinema select, #kayock-cinema button {color:#edf4ff;background:#202e44;border:1px solid #5b7295;border-radius:5px;padding:4px;font:inherit;max-width:100%;}
++      #kayock-cinema button:disabled {opacity:.55;}
++      #kayock-scene-status {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;}
++      #kayock-cinema small {color:#b4c3da;padding:4px;}
++      body.cinematic #kayock-cinema {opacity:.12;}
++      body.cinematic #kayock-cinema:is(:hover,:focus-within) {opacity:1;}
++      #kayock-webgl-help {position:fixed;z-index:15;top:32%;left:50%;transform:translateX(-50%);width:min(28rem,calc(100vw - 3rem));color:#edf4ff;background:#121b2b;border:1px solid #526c92;padding:1rem;border-radius:10px;font:16px/1.45 system-ui;}
++      #kayock-webgl-help a {color:#a9dbff;}
++      body.touch-ui #hud {top:calc(107px + env(safe-area-inset-top));}
++      @media(max-width:670px) {#kayock-cinema {max-width:calc(100% - 40px);} #kayock-cinema small {display:none;}}
+     </style>
+   </head>
+   <body>
+     <div id="app"></div>
++    <nav id="kayock-cinema" aria-label="Cinematic View">
++      <a href="stellar-lab.html">← Stellar Lab</a>
++      <select id="kayock-scenes" aria-label="Cinematic scene"><option value="">Choose a scene</option></select>
++      <button id="kayock-replay" type="button" disabled>Replay</button>
++      <span id="kayock-scene-status" role="status" aria-live="polite"></span>
++      <small>Renderer: <a href="CINEMATIC-NOTICES.txt">algometrix</a></small>
++    </nav>
++    <section id="kayock-webgl-help" role="alert" hidden>
++      <strong>Cinematic View needs WebGL2.</strong>
++      <p>Try a browser with graphics acceleration available. You can still use the original experiments without WebGL2.</p>
++      <a href="stellar-lab.html">Back to Stellar Lab</a>
++    </section>
+     <div id="hud"></div>
+     <div id="light-curve"></div>
+     <div id="toast"></div>
+diff --git a/src/main.ts b/src/main.ts
+index 02d44a9..62746f7 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -51,7 +51,7 @@ import { touchRenderBudget, usesTouchUi } from './ui/device';
+ import { createFlareCurve, recordFeeding, resetFlare, startFlare } from './ui/lightCurve';
+ import { LightCurveChart } from './ui/lightCurveChart';
+ import { buildPanel } from './ui/panel';
+-import type { Preset } from './ui/presets';
++import { PRESETS, type Preset } from './ui/presets';
+ import { PlacementController } from './ui/placement';
+ 
+ const FIXED_DT = 1 / 60;
+@@ -95,14 +95,17 @@ const touchUi = usesTouchUi();
+ if (touchUi) document.body.classList.add('touch-ui');
+ const budget = touchRenderBudget();
+ 
+-const renderer = new THREE.WebGLRenderer({
+-  antialias: false,
+-  powerPreference: 'high-performance',
+-});
+-if (!renderer.capabilities.isWebGL2) {
+-  hud.textContent = 'This visualizer needs WebGL2, which this browser does not provide.';
+-  throw new Error('WebGL2 required');
++function makeRenderer(): THREE.WebGLRenderer {
++  try {
++    const result = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
++    if (!result.capabilities.isWebGL2) throw new Error('WebGL2 required');
++    return result;
++  } catch {
++    requireElement('kayock-webgl-help').hidden = false;
++    throw new Error('Cinematic View requires WebGL2');
++  }
+ }
++const renderer = makeRenderer();
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio, touchUi ? budget.pixelRatio : 2));
+ app.appendChild(renderer.domElement);
+ 
+@@ -313,6 +316,24 @@ const panel = buildPanel(
+ );
+ audio.setVolume(settings.volume);
+ 
++// Kayock navigation only: use the original engine's own presets.
++const kayockScenes = requireElement('kayock-scenes') as HTMLSelectElement;
++for (const preset of PRESETS) kayockScenes.add(new Option(preset.name, preset.id));
++const kayockReplay = requireElement('kayock-replay') as HTMLButtonElement;
++const kayockStatus = requireElement('kayock-scene-status');
++let kayockSceneRuns = 0;
++function chooseKayockScene(): void {
++  const preset = PRESETS.find(entry => entry.id === kayockScenes.value);
++  kayockReplay.disabled = !preset;
++  if (!preset) return;
++  applyPreset(preset);
++  kayockStatus.textContent = `Scene loaded: ${preset.name}`;
++  kayockScenes.dataset.sceneRuns = String(++kayockSceneRuns);
++}
++kayockScenes.addEventListener('change', chooseKayockScene);
++kayockReplay.addEventListener('click', chooseKayockScene);
++
++
+ // Browsers only allow audio after a user gesture; arm it on the first one.
+ window.addEventListener(
+   'pointerdown',

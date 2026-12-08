@@ -457,3 +457,6 @@ main {
         grid-template-rows: clamp(240px, 50dvh, 480px) auto;
     }
 }
+
+.stellar-lab-link { display:inline-block; border:1px solid #44698d; border-radius:6px; padding:.32rem .7rem; color:#a5dafe; text-decoration:none; white-space:nowrap; }
+.stellar-lab-link:is(:hover,:focus-visible) { background:#233650; color:white; }

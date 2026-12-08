@@ -36,6 +36,27 @@ These files stay in the same folder:
 
 The status line shows committed simulation seconds, active playback seconds, energy, energy drift, and momentum. A frame budget can reduce effective acceleration at high settings.
 
+## Stellar Lab: Light & Sound preview
+
+Open **Stellar Lab** in the simulator header. It runs offline and does not alter the N-body system or its saved JSON.
+
+- **Planet and star collisions:** pair Saturn, Jupiter, a brown dwarf, red dwarf, Sun-like star, red giant, or red supergiant. Pick real or representative sizes, or enter custom masses and radii. Vary contact speed and offset. Results are illustrative; they do not solve the fluid dynamics.
+- **Feed a red dwarf:** set hydrogen supplied and how much is retained. Results approximate the settled star, not the rate or timeline of accretion.
+- **Black hole creator:** compare the compressed size of a spherical, nonrotating mass with its Schwarzschild radius. The Jupiter pair compares actual size against an idealized compression experiment, not a natural formation process.
+- **Black hole flyby & tides:** compare closest approach with a tidal-radius estimate and the horizon. The model flags ambiguous regimes; it does not integrate a trajectory or predict the debris or flare.
+- **Black hole binary:** compare initial masses and the chirp mass. Hear a synthetic, mass-dependent chirp. The sound and rings are teaching illustrations, not detector recordings.
+- **Gravitational lensing flyby:** move a point-mass lens across the same background in a side-by-side view. Try aligning it with the extended background source to form an Einstein ring. Positions use normalized screen coordinates, not a rendered image of the horizon.
+
+Run the additional model tests with `node --test test_stellar_*.js`.
+
+## Cinematic View preview
+
+Open **Cinematic View** from the simulator or Stellar Lab to use the GPU renderer.
+It works from the extracted folder without an internet connection and requires WebGL2.
+The menu offers all eight upstream scenes. More controls, including camera flights, render quality, and sound, are in the renderer’s original settings panel. Use **Stellar Lab** to return to the independent teaching models.
+
+This view integrates the MIT-licensed [algometrix/blackhole-sim](https://github.com/algometrix/blackhole-sim) renderer. See `CINEMATIC-NOTICES.txt` for attribution and `cinematic-source/` for the pinned source and integration patch. The cinematic renderer and the simulator use separate models and state.
+
 ## Testing
 
 ```bash

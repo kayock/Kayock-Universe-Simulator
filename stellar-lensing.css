@@ -1,0 +1,14 @@
+.lensing-lab{padding:1rem;background:#101827;border:1px solid var(--line,#293954);border-radius:16px;overflow:hidden}
+.lens-intro h2{margin:0;font-size:1.45rem}.lens-intro p,.lens-note{color:var(--muted,#b6c2d9);margin:.35rem 0 .9rem}
+.lens-views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+.lens-views figure{margin:0;min-width:0;background:#090d19;border:1px solid #30476b;border-radius:10px;overflow:hidden}
+.lens-views figcaption{padding:.4rem .65rem;font-weight:700;font-size:.9rem}
+.lens-views canvas{display:block;width:100%;height:auto;cursor:grab;touch-action:none;background:#040713}
+.lens-views canvas:active{cursor:grabbing}
+.lens-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;margin:.8rem 0}
+.lens-controls label{font-size:.88rem;font-weight:650;line-height:1.25}
+.lens-controls input[type=range]{display:block;accent-color:#9bdfff;margin:.35rem 0 0;padding:0;min-height:1.2rem}
+.lens-buttons{display:flex;flex-wrap:wrap;gap:.45rem}
+.lens-readout{margin:.75rem 0 .45rem;color:#bce8ff;min-height:1.55em}
+.lens-note{margin-bottom:0;font-size:.85rem}
+@media(max-width:570px){.lens-views{grid-template-columns:1fr}.lens-controls{grid-template-columns:1fr;gap:.5rem}}

@@ -1,0 +1,9 @@
+.stellar-chirp{margin-top:1rem;padding:.85rem 1rem;border:1px solid var(--line,#293954);border-radius:10px;background:#121c31}
+.stellar-chirp h4{margin:0;font-size:1rem}
+.stellar-chirp p{margin:.35rem 0;color:var(--muted,#b6c2d9);font-size:.84rem}
+.stellar-chirp-controls{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;margin:.55rem 0}
+.stellar-chirp-controls button{font-size:.86rem}
+.stellar-chirp-controls button:disabled{opacity:.55;cursor:default}
+.stellar-chirp-controls label{display:flex;align-items:center;gap:.35rem;margin:0;font-size:.82rem}
+.stellar-chirp-controls input{width:clamp(4rem,25vw,7.5rem);padding:0;accent-color:var(--blue,#88d3fc)}
+.stellar-chirp p.stellar-chirp-status:not(:empty){color:var(--text,#eef2ff)}

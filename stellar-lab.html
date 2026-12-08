@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stellar Lab: Light &amp; Sound · Kayock Universe Simulator</title>
+<link rel="stylesheet" href="stellar-lab.css">
+<link rel="stylesheet" href="stellar-lensing.css">
+<link rel="stylesheet" href="stellar-chirp.css">
+<script defer src="stellar-feeding.js"></script>
+<script defer src="stellar-collision.js"></script>
+<script defer src="stellar-horizon.js"></script>
+<script defer src="stellar-encounter.js"></script>
+<script defer src="stellar-binary.js"></script>
+<script defer src="stellar-chirp.js"></script>
+<script defer src="stellar-lensing.js"></script>
+<script defer src="stellar-lab.js"></script>
+</head>
+<body>
+<header class="top"><a href="index.html">← Universe Simulator</a><span>KAYOCK / EXPERIMENTS</span></header>
+<main>
+<div class="intro"><p class="eyebrow">EXPERIMENTS / STELLAR PHYSICS</p>
+<h1>Stellar Lab</h1><p>Crash worlds from Saturn to red supergiants, feed a red dwarf, or see what happens when matter gets too close to a black hole.</p>
+<div class="lab-shortcuts" aria-label="New experiments"><a class="cinematic-link" href="cinematic.html">▣ Cinematic View</a><button type="button" data-lab-mode="binary">♫ Hear the merger</button><button type="button" data-lab-mode="lensing">◉ Try the lensing flyby</button></div></div>
+<div class="grid" id="experiment-grid">
+<section class="card controls" aria-labelledby="experiment-heading">
+<h2 id="experiment-heading">Set up an experiment</h2>
+<label for="mode">Experiment</label>
+<select id="mode">
+<option value="collision">Planet and star collisions</option><option value="feeding">Feed a red dwarf</option><option value="horizon">Black hole creator</option><option value="encounter">Black hole flyby &amp; tides</option><option value="binary">Black hole binary &amp; chirp</option><option value="lensing">Gravitational lensing flyby</option>
+</select>
+<div id="presets" class="presets" aria-label="Example setups"></div>
+<form id="experiment"><div id="inputs"></div><button class="run" type="submit">Run experiment</button></form>
+<p id="error" class="error" role="alert" hidden></p>
+</section>
+<section class="card stage" id="standard-stage" aria-labelledby="view-heading">
+<div class="view-head"><h2 id="view-heading">Observation window</h2><span>SCHEMATIC · NOT TO SCALE</span></div>
+<svg id="scene" viewBox="0 0 680 280" aria-hidden="true">
+<defs><radialGradient id="vignette"><stop stop-color="#14223a"/><stop offset="1" stop-color="#080b15"/></radialGradient>
+<radialGradient id="star-glow"><stop stop-color="#fff3c6"/><stop offset=".48" stop-color="#ffab67"/><stop offset="1" stop-color="var(--star, #a93637)"/></radialGradient></defs>
+<rect width="680" height="280" fill="url(#vignette)"/>
+<g id="field"></g><g id="objects"></g>
+</svg>
+<div id="result" role="status" aria-atomic="true"><p class="eyebrow" id="label"></p><h3 id="headline"></h3><p id="detail"></p><dl id="metrics"></dl></div>
+<section class="chirp-pane" id="chirp-host" aria-label="Merger audio" hidden></section>
+</section>
+<section class="card lensing-pane" id="lensing-host" aria-label="Lensing comparison" hidden></section>
+</div>
+<details><summary>What the lab calculates, and what it doesn’t</summary>
+<p>Feeding estimates the settled star from retained mass. It does not calculate the path of the gas or how long the star takes to adjust. Collisions compare contact energy and offset in an illustrative classifier, not a fluid simulation. The creator checks the Schwarzschild radius for a spherical, nonrotating mass. Flybys compare estimated tidal and horizon distances, not full trajectories. The binary computes chirp mass and turns a simplified inspiral into sound, not a recording. Lensing compares the same background under a weak-field point-mass model, not a full view of a spinning black hole.</p>
+<p>References: <a href="https://science.nasa.gov/universe/stars/">NASA’s guide to stars</a>, <a href="https://academic.oup.com/mnras/article/358/4/1133/1068197">Freitag &amp; Benz’s stellar collision simulations</a>, <a href="https://science.nasa.gov/resource/solar-system-sizes/">NASA planet sizes</a>, <a href="https://science.nasa.gov/asset/hubble/black-hole-tidal-disruption-event/">NASA tidal disruptions</a>, <a href="https://imagine.gsfc.nasa.gov/science/objects/black_holes2.html">NASA’s Schwarzschild-radius explanation</a>, <a href="https://ligo.org/science-summaries/gw150914/">LIGO’s first black hole merger observation</a>, <a href="https://gwosc.org/audio/">GWOSC’s real-event sonifications</a>, and <a href="https://arxiv.org/abs/astro-ph/9606001">Narayan &amp; Bartelmann’s gravitational lensing lectures</a>.</p>
+</details>
+</main></body></html>

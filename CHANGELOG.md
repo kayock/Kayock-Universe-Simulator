@@ -1,5 +1,12 @@
 # Changelog
 
+## Stellar Lab: Light & Sound (offline preview)
+
+- Added a side-by-side point-mass lensing flyby with draggable lens, keyboard controls, and an alignment preset.
+- Added optional merger chirp playback from the binary experiment. The sound is generated, not detector audio.
+- Preserved the five existing experiments and the original N-body sandbox.
+
+
 ## v1.1.0
 
 - Added distinct active playback and simulated-time readouts. Simulated time advances only after a successful batch of physics steps.
